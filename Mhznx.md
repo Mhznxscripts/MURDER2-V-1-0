@@ -1,5 +1,5 @@
 -- MhznxScripts - Murder Mystery 2 (Delta Executor / Luau)
--- Atualizado: aba "Anti Lag" com opções "Anti Lag" e "Clear Drive Graphics"
+-- Atualizado: aba "Gráficos" com opções "Anti Lag" e "Clear Drive Graphics"
 
 local Players = game:GetService("Players")
 local LocalPlayer = Players.LocalPlayer
@@ -50,7 +50,7 @@ local MhznxScripts = {
 			ReturnDelay = 0.65,
 			Cooldown = 3.0,
 		},
-		AntiLag = {
+		Gráficos= {
 			Enabled = false,
 			ClearDriveGraphics = false,
 		},
@@ -1009,8 +1009,8 @@ local function buildUI()
 		MhznxScripts.Config.AutoArm.Enabled = v
 	end)
 
-	-- Aba ANTI LAG
-	addToggle(antiLagPage, "Anti Lag", "deixa mais feio e reduz travamentos", false, function(v)
+	-- Aba GRÁFICOS
+	addToggle(antiLagPage, "GRÁFICOS", "deixa mais feio e reduz travamentos", false, function(v)
 		MhznxScripts.Config.AntiLag.Enabled = v
 		applyAntiLag(v)
 	end)
