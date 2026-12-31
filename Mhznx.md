@@ -1,5 +1,5 @@
 -- MhznxScripts - Murder Mystery 2 (Delta Executor / Luau)
--- Atualizado: aba "Gráficos" com opções "Anti Lag" e "Clear Drive Graphics"
+-- Atualizado: aba "Gráficos" (anteriormente "Anti Lag") com opções "Anti Lag" e "Clear Drive Graphics"
 
 local Players = game:GetService("Players")
 local LocalPlayer = Players.LocalPlayer
@@ -50,8 +50,8 @@ local MhznxScripts = {
 			ReturnDelay = 0.65,
 			Cooldown = 3.0,
 		},
-		Gráficos= {
-			Enabled = false,
+		Graficos = {
+			AntiLag = false,
 			ClearDriveGraphics = false,
 		},
 		GUI = {
@@ -65,7 +65,7 @@ local MhznxScripts = {
 }
 
 ---------------------------------------------------------------------
--- 0. ANTI LAG & CLEAR DRIVE GRAPHICS
+-- 0. GRÁFICOS (ANTI LAG & CLEAR DRIVE GRAPHICS)
 ---------------------------------------------------------------------
 local GraphicsBackup = {
 	Saved = false,
@@ -752,7 +752,7 @@ local function updateFly()
 end
 
 ---------------------------------------------------------------------
--- 5. INTERFACE (PAINEL AZUL REDONDO + ABA ANTI LAG)
+-- 5. INTERFACE (PAINEL AZUL REDONDO + ABA GRÁFICOS)
 ---------------------------------------------------------------------
 local function addBlueStroke(instance, thickness)
 	local stroke = Instance.new("UIStroke")
@@ -863,7 +863,7 @@ local function buildUI()
 	local visualsPage = createTabPage("Visuais")
 	local aimbotPage = createTabPage("Aimbot")
 	local autoArmPage = createTabPage("Auto Arm")
-	local antiLagPage = createTabPage("Anti Lag")
+	local graficosPage = createTabPage("Gráficos")
 	local guiPage = createTabPage("GUI")
 
 	local function selectTab(name)
@@ -897,7 +897,7 @@ local function buildUI()
 	addTabButton("Visuais", 48, visualsPage)
 	addTabButton("Aimbot", 88, aimbotPage)
 	addTabButton("Auto Arm", 128, autoArmPage)
-	addTabButton("Anti Lag", 168, antiLagPage)
+	addTabButton("Gráficos", 168, graficosPage)
 	addTabButton("GUI", 208, guiPage)
 
 	local homeCard = Instance.new("Frame")
@@ -1010,12 +1010,12 @@ local function buildUI()
 	end)
 
 	-- Aba GRÁFICOS
-	addToggle(antiLagPage, "GRÁFICOS", "deixa mais feio e reduz travamentos", false, function(v)
-		MhznxScripts.Config.AntiLag.Enabled = v
+	addToggle(graficosPage, "Anti Lag", "deixa mais feio e reduz travamentos", false, function(v)
+		MhznxScripts.Config.Graficos.AntiLag = v
 		applyAntiLag(v)
 	end)
-	addToggle(antiLagPage, "Clear Drive Graphics", "deixa o jogo mais claro e limpo", false, function(v)
-		MhznxScripts.Config.AntiLag.ClearDriveGraphics = v
+	addToggle(graficosPage, "Clear Drive Graphics", "deixa o jogo mais claro e limpo", false, function(v)
+		MhznxScripts.Config.Graficos.ClearDriveGraphics = v
 		applyClearDriveGraphics(v)
 	end)
 
