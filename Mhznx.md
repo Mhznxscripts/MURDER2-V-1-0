@@ -1,5 +1,5 @@
 -- MhznxScripts - Murder Mystery 2 (Delta Executor / Luau)
--- Atualizado: aba própria "Auto Arm" com TP na arma (GunDrop) e voltar
+-- Atualizado: aba "Anti Lag" com opções "Anti Lag" e "Clear Drive Graphics"
 
 local Players = game:GetService("Players")
 local LocalPlayer = Players.LocalPlayer
@@ -18,6 +18,7 @@ end
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
+local Lighting = game:GetService("Lighting")
 local CoreGui = game:GetService("CoreGui")
 
 local Camera = Workspace.CurrentCamera
@@ -49,6 +50,10 @@ local MhznxScripts = {
 			ReturnDelay = 0.65,
 			Cooldown = 3.0,
 		},
+		AntiLag = {
+			Enabled = false,
+			ClearDriveGraphics = false,
+		},
 		GUI = {
 			Noclip = false,
 			Fly = false,
@@ -58,6 +63,127 @@ local MhznxScripts = {
 		},
 	},
 }
+
+---------------------------------------------------------------------
+-- 0. ANTI LAG & CLEAR DRIVE GRAPHICS
+---------------------------------------------------------------------
+local GraphicsBackup = {
+	Saved = false,
+	GlobalShadows = nil,
+	Technology = nil,
+	Brightness = nil,
+	ExposureCompensation = nil,
+	Ambient = nil,
+	OutdoorAmbient = nil,
+	FogEnd = nil,
+	FogStart = nil,
+	Materials = {},
+	EffectsDisabled = {},
+}
+
+local function backupGraphicsOnce()
+	if GraphicsBackup.Saved then return end
+	GraphicsBackup.Saved = true
+
+	pcall(function() GraphicsBackup.GlobalShadows = Lighting.GlobalShadows end)
+	pcall(function() GraphicsBackup.Technology = Lighting.Technology end)
+	pcall(function() GraphicsBackup.Brightness = Lighting.Brightness end)
+	pcall(function() GraphicsBackup.ExposureCompensation = Lighting.ExposureCompensation end)
+	pcall(function() GraphicsBackup.Ambient = Lighting.Ambient end)
+	pcall(function() GraphicsBackup.OutdoorAmbient = Lighting.OutdoorAmbient end)
+	pcall(function() GraphicsBackup.FogEnd = Lighting.FogEnd end)
+	pcall(function() GraphicsBackup.FogStart = Lighting.FogStart end)
+end
+
+local function applyAntiLag(enabled)
+	backupGraphicsOnce()
+
+	if enabled then
+		pcall(function()
+			Lighting.GlobalShadows = false
+		end)
+		pcall(function()
+			settings().Rendering.QualityLevel = Enum.QualityLevel.Level01
+		end)
+
+		for _, obj in ipairs(Workspace:GetDescendants()) do
+			if obj:IsA("BasePart") then
+				if GraphicsBackup.Materials[obj] == nil then
+					GraphicsBackup.Materials[obj] = obj.Material
+				end
+				obj.Material = Enum.Material.SmoothPlastic
+				obj.CastShadow = false
+			elseif obj:IsA("ParticleEmitter") or obj:IsA("Trail") or obj:IsA("Beam") or obj:IsA("Fire") or obj:IsA("Smoke") or obj:IsA("Sparkles") then
+				if GraphicsBackup.EffectsDisabled[obj] == nil then
+					GraphicsBackup.EffectsDisabled[obj] = obj.Enabled
+				end
+				obj.Enabled = false
+			end
+		end
+	else
+		pcall(function()
+			if GraphicsBackup.GlobalShadows ~= nil then
+				Lighting.GlobalShadows = GraphicsBackup.GlobalShadows
+			end
+		end)
+
+		for obj, mat in pairs(GraphicsBackup.Materials) do
+			if obj and obj.Parent then
+				pcall(function()
+					obj.Material = mat
+				end)
+			end
+		end
+
+		for obj, wasEnabled in pairs(GraphicsBackup.EffectsDisabled) do
+			if obj and obj.Parent then
+				pcall(function()
+					obj.Enabled = wasEnabled
+				end)
+			end
+		end
+	end
+end
+
+local function applyClearDriveGraphics(enabled)
+	backupGraphicsOnce()
+
+	if enabled then
+		pcall(function()
+			Lighting.GlobalShadows = false
+			Lighting.Brightness = 3.2
+			Lighting.ExposureCompensation = 0.45
+			Lighting.Ambient = Color3.fromRGB(190, 205, 225)
+			Lighting.OutdoorAmbient = Color3.fromRGB(205, 220, 240)
+			Lighting.FogStart = 1e6
+			Lighting.FogEnd = 1e6
+		end)
+
+		for _, obj in ipairs(Lighting:GetChildren()) do
+			if obj:IsA("Atmosphere") or obj:IsA("BlurEffect") or obj:IsA("SunRaysEffect") or obj:IsA("ColorCorrectionEffect") then
+				if obj:IsA("ColorCorrectionEffect") then
+					obj.Brightness = 0.14
+					obj.Contrast = 0.08
+					obj.Saturation = 0.05
+				elseif obj:IsA("Atmosphere") then
+					obj.Density = 0
+				else
+					obj.Enabled = false
+				end
+			end
+		end
+	else
+		pcall(function()
+			if GraphicsBackup.GlobalShadows ~= nil then Lighting.GlobalShadows = GraphicsBackup.GlobalShadows end
+			if GraphicsBackup.Brightness ~= nil then Lighting.Brightness = GraphicsBackup.Brightness end
+			if GraphicsBackup.ExposureCompensation ~= nil then Lighting.ExposureCompensation = GraphicsBackup.ExposureCompensation end
+			if GraphicsBackup.Ambient ~= nil then Lighting.Ambient = GraphicsBackup.Ambient end
+			if GraphicsBackup.OutdoorAmbient ~= nil then Lighting.OutdoorAmbient = GraphicsBackup.OutdoorAmbient end
+			if GraphicsBackup.FogStart ~= nil then Lighting.FogStart = GraphicsBackup.FogStart end
+			if GraphicsBackup.FogEnd ~= nil then Lighting.FogEnd = GraphicsBackup.FogEnd end
+		end)
+	end
+end
 
 ---------------------------------------------------------------------
 -- 1. DETECÇÃO DE PAPÉIS E ARMAS (MM2)
@@ -626,7 +752,7 @@ local function updateFly()
 end
 
 ---------------------------------------------------------------------
--- 5. INTERFACE (PAINEL AZUL REDONDO + ABA AUTO ARM)
+-- 5. INTERFACE (PAINEL AZUL REDONDO + ABA ANTI LAG)
 ---------------------------------------------------------------------
 local function addBlueStroke(instance, thickness)
 	local stroke = Instance.new("UIStroke")
@@ -652,7 +778,7 @@ local function buildUI()
 	gui.Parent = parentGui
 
 	local main = Instance.new("Frame")
-	main.Size = UDim2.fromOffset(485, 330)
+	main.Size = UDim2.fromOffset(485, 340)
 	main.Position = UDim2.fromScale(0.5, 0.5)
 	main.AnchorPoint = Vector2.new(0.5, 0.5)
 	main.BackgroundColor3 = Color3.fromRGB(12, 24, 46)
@@ -737,6 +863,7 @@ local function buildUI()
 	local visualsPage = createTabPage("Visuais")
 	local aimbotPage = createTabPage("Aimbot")
 	local autoArmPage = createTabPage("Auto Arm")
+	local antiLagPage = createTabPage("Anti Lag")
 	local guiPage = createTabPage("GUI")
 
 	local function selectTab(name)
@@ -749,7 +876,7 @@ local function buildUI()
 	local function addTabButton(name, orderY, page)
 		tabs[name] = page
 		local btn = Instance.new("TextButton")
-		btn.Size = UDim2.new(1, -16, 0, 36)
+		btn.Size = UDim2.new(1, -16, 0, 34)
 		btn.Position = UDim2.fromOffset(8, orderY)
 		btn.BackgroundColor3 = Color3.fromRGB(22, 48, 92)
 		btn.Text = name
@@ -765,12 +892,13 @@ local function buildUI()
 		btn.MouseButton1Click:Connect(function() selectTab(name) end)
 	end
 
-	-- Ordem fixa: Home no topo, depois Visuais, Aimbot, Auto Arm e GUI
-	addTabButton("Home", 10, homePage)
-	addTabButton("Visuais", 54, visualsPage)
-	addTabButton("Aimbot", 98, aimbotPage)
-	addTabButton("Auto Arm", 142, autoArmPage)
-	addTabButton("GUI", 186, guiPage)
+	-- Ordem fixa: Home no topo
+	addTabButton("Home", 8, homePage)
+	addTabButton("Visuais", 48, visualsPage)
+	addTabButton("Aimbot", 88, aimbotPage)
+	addTabButton("Auto Arm", 128, autoArmPage)
+	addTabButton("Anti Lag", 168, antiLagPage)
+	addTabButton("GUI", 208, guiPage)
 
 	local homeCard = Instance.new("Frame")
 	homeCard.Size = UDim2.new(1, 0, 0, 136)
@@ -874,12 +1002,21 @@ local function buildUI()
 
 	addToggle(aimbotPage, "Aimbot", "obs: apenas se estiver com a arma", false, function(v) MhznxScripts.Config.Aimbot.Enabled = v end)
 
-	-- Aba AUTO ARM
 	addActionButton(autoArmPage, "TP Arma e Voltar", "vai em cima da GunDrop e volta", function()
 		tpGunAndReturn(MhznxScripts.Config.AutoArm.ReturnDelay)
 	end)
 	addToggle(autoArmPage, "Auto Arm", "puxa na arma quando cair no chão", false, function(v)
 		MhznxScripts.Config.AutoArm.Enabled = v
+	end)
+
+	-- Aba ANTI LAG
+	addToggle(antiLagPage, "Anti Lag", "deixa mais feio e reduz travamentos", false, function(v)
+		MhznxScripts.Config.AntiLag.Enabled = v
+		applyAntiLag(v)
+	end)
+	addToggle(antiLagPage, "Clear Drive Graphics", "deixa o jogo mais claro e limpo", false, function(v)
+		MhznxScripts.Config.AntiLag.ClearDriveGraphics = v
+		applyClearDriveGraphics(v)
 	end)
 
 	addToggle(guiPage, "Noclip", "atravessar parede", false, function(v) MhznxScripts.Config.GUI.Noclip = v end)
