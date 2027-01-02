@@ -1,5 +1,5 @@
 -- MhznxScripts - Murder Mystery 2 (Delta Executor / Luau)
--- Atualizado: aba "Gráficos" (anteriormente "Anti Lag") com opções "Anti Lag" e "Clear Drive Graphics"
+-- Atualizado: Quadrado/cubo vermelho visível do HITBOX (3D BoxHandleAdornment no HRP)
 
 local Players = game:GetService("Players")
 local LocalPlayer = Players.LocalPlayer
@@ -22,28 +22,36 @@ local Lighting = game:GetService("Lighting")
 local CoreGui = game:GetService("CoreGui")
 
 local Camera = Workspace.CurrentCamera
+local HITBOX_RED = Color3.fromRGB(255, 45, 45)
+
+local HITBOX_SIZES = {
+	1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
+	11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
+}
 
 local MhznxScripts = {
 	Name = "MhznxScripts",
 	Author = "MhznxScripts",
 	Owner = "MhznxScripts",
 	TikTok = "Mhznx_edits",
-	-- Substitua pelo ID da imagem após subir no Roblox (ex: "rbxassetid://1234567890")
 	MinimizeImageId = "rbxassetid://0",
 	Config = {
 		ESP = {
 			Box = false,
 			Line = false,
 			Skeleton = false,
-			Name = false,    -- Nome acima da cabeça
-			Murder = false,  -- Vermelho
-			Sheriff = false, -- Azul
-			Hero = false,    -- Amarelo (quem pegou/está com a arma)
+			Name = false,
+			Murder = false,
+			Sheriff = false,
+			Hero = false,
 		},
 		Aimbot = {
 			Enabled = false,
 			OnlyWithGun = true,
 			MaxDistance = 250,
+			Hitbox = false,
+			HitboxLevel = 9,
+			HitboxTransparency = 0.75,
 		},
 		AutoArm = {
 			Enabled = false,
@@ -64,13 +72,18 @@ local MhznxScripts = {
 	},
 }
 
+local function getGuiParent()
+	local ok, hui = pcall(function() return gethui and gethui() end)
+	if ok and hui then return hui end
+	return CoreGui
+end
+
 ---------------------------------------------------------------------
 -- 0. GRÁFICOS (ANTI LAG & CLEAR DRIVE GRAPHICS)
 ---------------------------------------------------------------------
 local GraphicsBackup = {
 	Saved = false,
 	GlobalShadows = nil,
-	Technology = nil,
 	Brightness = nil,
 	ExposureCompensation = nil,
 	Ambient = nil,
@@ -86,7 +99,6 @@ local function backupGraphicsOnce()
 	GraphicsBackup.Saved = true
 
 	pcall(function() GraphicsBackup.GlobalShadows = Lighting.GlobalShadows end)
-	pcall(function() GraphicsBackup.Technology = Lighting.Technology end)
 	pcall(function() GraphicsBackup.Brightness = Lighting.Brightness end)
 	pcall(function() GraphicsBackup.ExposureCompensation = Lighting.ExposureCompensation end)
 	pcall(function() GraphicsBackup.Ambient = Lighting.Ambient end)
@@ -97,14 +109,9 @@ end
 
 local function applyAntiLag(enabled)
 	backupGraphicsOnce()
-
 	if enabled then
-		pcall(function()
-			Lighting.GlobalShadows = false
-		end)
-		pcall(function()
-			settings().Rendering.QualityLevel = Enum.QualityLevel.Level01
-		end)
+		pcall(function() Lighting.GlobalShadows = false end)
+		pcall(function() settings().Rendering.QualityLevel = Enum.QualityLevel.Level01 end)
 
 		for _, obj in ipairs(Workspace:GetDescendants()) do
 			if obj:IsA("BasePart") then
@@ -122,32 +129,19 @@ local function applyAntiLag(enabled)
 		end
 	else
 		pcall(function()
-			if GraphicsBackup.GlobalShadows ~= nil then
-				Lighting.GlobalShadows = GraphicsBackup.GlobalShadows
-			end
+			if GraphicsBackup.GlobalShadows ~= nil then Lighting.GlobalShadows = GraphicsBackup.GlobalShadows end
 		end)
-
 		for obj, mat in pairs(GraphicsBackup.Materials) do
-			if obj and obj.Parent then
-				pcall(function()
-					obj.Material = mat
-				end)
-			end
+			if obj and obj.Parent then pcall(function() obj.Material = mat end) end
 		end
-
 		for obj, wasEnabled in pairs(GraphicsBackup.EffectsDisabled) do
-			if obj and obj.Parent then
-				pcall(function()
-					obj.Enabled = wasEnabled
-				end)
-			end
+			if obj and obj.Parent then pcall(function() obj.Enabled = wasEnabled end) end
 		end
 	end
 end
 
 local function applyClearDriveGraphics(enabled)
 	backupGraphicsOnce()
-
 	if enabled then
 		pcall(function()
 			Lighting.GlobalShadows = false
@@ -158,18 +152,15 @@ local function applyClearDriveGraphics(enabled)
 			Lighting.FogStart = 1e6
 			Lighting.FogEnd = 1e6
 		end)
-
 		for _, obj in ipairs(Lighting:GetChildren()) do
-			if obj:IsA("Atmosphere") or obj:IsA("BlurEffect") or obj:IsA("SunRaysEffect") or obj:IsA("ColorCorrectionEffect") then
-				if obj:IsA("ColorCorrectionEffect") then
-					obj.Brightness = 0.14
-					obj.Contrast = 0.08
-					obj.Saturation = 0.05
-				elseif obj:IsA("Atmosphere") then
-					obj.Density = 0
-				else
-					obj.Enabled = false
-				end
+			if obj:IsA("ColorCorrectionEffect") then
+				obj.Brightness = 0.14
+				obj.Contrast = 0.08
+				obj.Saturation = 0.05
+			elseif obj:IsA("Atmosphere") then
+				obj.Density = 0
+			elseif obj:IsA("BlurEffect") or obj:IsA("SunRaysEffect") then
+				obj.Enabled = false
 			end
 		end
 	else
@@ -207,13 +198,9 @@ end
 
 local function hasToolNamed(player, names)
 	local containers = {}
-	if player:FindFirstChild("Backpack") then
-		table.insert(containers, player.Backpack)
-	end
+	if player:FindFirstChild("Backpack") then table.insert(containers, player.Backpack) end
 	local char = getCharacter(player)
-	if char then
-		table.insert(containers, char)
-	end
+	if char then table.insert(containers, char) end
 
 	for _, container in ipairs(containers) do
 		for _, item in ipairs(container:GetChildren()) do
@@ -236,11 +223,7 @@ local function localPlayerHasGun()
 	for _, item in ipairs(char:GetChildren()) do
 		if item:IsA("Tool") then
 			local n = string.lower(item.Name)
-			if string.find(n, "gun", 1, true)
-				or string.find(n, "revolver", 1, true)
-				or string.find(n, "sheriff", 1, true)
-				or string.find(n, "raygun", 1, true)
-				or string.find(n, "blaster", 1, true) then
+			if string.find(n, "gun", 1, true) or string.find(n, "revolver", 1, true) or string.find(n, "sheriff", 1, true) or string.find(n, "raygun", 1, true) or string.find(n, "blaster", 1, true) then
 				return true, item
 			end
 		end
@@ -250,9 +233,7 @@ end
 
 local function findGunDrop()
 	local gun = Workspace:FindFirstChild("GunDrop", true)
-	if gun and gun:IsA("BasePart") then
-		return gun
-	end
+	if gun and gun:IsA("BasePart") then return gun end
 	for _, obj in ipairs(Workspace:GetDescendants()) do
 		if obj:IsA("BasePart") and string.find(string.lower(obj.Name), "gundrop", 1, true) then
 			return obj
@@ -273,8 +254,7 @@ local function tpGunAndReturn(returnDelay)
 
 	RoleTracker.IsTeleportingGun = true
 	local savedCFrame = hrp.CFrame
-	local targetCF = (gun:IsA("BasePart") and gun.CFrame or gun:GetPivot()) * CFrame.new(0, 2.5, 0)
-	hrp.CFrame = targetCF
+	hrp.CFrame = gun.CFrame * CFrame.new(0, 2.5, 0)
 
 	task.delay(returnDelay or MhznxScripts.Config.AutoArm.ReturnDelay, function()
 		local currentHRP = getHRP(LocalPlayer)
@@ -283,13 +263,11 @@ local function tpGunAndReturn(returnDelay)
 		end
 		RoleTracker.IsTeleportingGun = false
 	end)
-
 	return true
 end
 
 local function getPlayerRole(player)
 	if not player then return "Innocent" end
-
 	local attrRole = player:GetAttribute("Role")
 	if type(attrRole) == "string" then
 		local lower = string.lower(attrRole)
@@ -297,34 +275,27 @@ local function getPlayerRole(player)
 		if lower == "sheriff" then return "Sheriff" end
 		if lower == "hero" then return "Hero" end
 	end
-
 	local isMurder = hasToolNamed(player, { "knife", "blade", "dagger", "cleaver", "scythe" })
 	local isSheriff = hasToolNamed(player, { "gun", "revolver", "pistol", "blaster", "raygun" })
-
 	if isMurder then return "Murder" end
 	if isSheriff then
 		if RoleTracker.LastHeroUserId == player.UserId then return "Hero" end
 		return "Sheriff"
 	end
 	if RoleTracker.LastHeroUserId == player.UserId then return "Hero" end
-
 	return "Innocent"
 end
 
 local function updateHeroTracking()
 	scanDroppedGun()
 	local currentSheriffExists = false
-
 	for _, plr in ipairs(Players:GetPlayers()) do
 		if plr ~= LocalPlayer then
 			local hasGun = hasToolNamed(plr, { "gun", "revolver", "pistol", "blaster", "raygun" })
 			local hasKnife = hasToolNamed(plr, { "knife", "blade", "dagger", "cleaver", "scythe" })
-			if hasGun and not hasKnife then
-				currentSheriffExists = true
-			end
+			if hasGun and not hasKnife then currentSheriffExists = true end
 		end
 	end
-
 	if RoleTracker.DroppedGunPart then
 		local gunPos = RoleTracker.DroppedGunPart.Position
 		for _, plr in ipairs(Players:GetPlayers()) do
@@ -332,9 +303,7 @@ local function updateHeroTracking()
 				local hrp = getHRP(plr)
 				if hrp and (hrp.Position - gunPos).Magnitude < 12 then
 					local isMurder = hasToolNamed(plr, { "knife", "blade", "dagger", "cleaver", "scythe" })
-					if not isMurder then
-						RoleTracker.LastHeroUserId = plr.UserId
-					end
+					if not isMurder then RoleTracker.LastHeroUserId = plr.UserId end
 				end
 			end
 		end
@@ -379,7 +348,7 @@ local SKELETON_PAIRS_R6 = {
 	{ "Torso", "Left Leg" }, { "Torso", "Right Leg" },
 }
 
-local function getCharacterScreenBox(char, hrp, head)
+local function getCharacterScreenBox(hrp, head)
 	local topWorld = head.Position + Vector3.new(0, head.Size.Y * 0.5 + 0.35, 0)
 	local bottomWorld = hrp.Position - Vector3.new(0, 3.0, 0)
 
@@ -402,11 +371,7 @@ local function getCharacterScreenBox(char, hrp, head)
 	local topY = topOk and topScreen.Y or (centerScreen.Y - height * 0.5)
 	local bottomY = botOk and bottomScreen.Y or (topY + height)
 
-	local pos = Vector2.new(centerX - width * 0.5, topY)
-	local size = Vector2.new(width, math.max(10, bottomY - topY))
-	local footCenter = Vector2.new(centerX, bottomY)
-
-	return pos, size, footCenter
+	return Vector2.new(centerX - width * 0.5, topY), Vector2.new(width, math.max(10, bottomY - topY)), Vector2.new(centerX, bottomY)
 end
 
 local function createESP(player)
@@ -437,7 +402,6 @@ local function ensureNameBillboard(player, entry, head, role, color)
 		if entry.Billboard then entry.Billboard.Enabled = false end
 		return
 	end
-
 	if not entry.Billboard then
 		local bb = Instance.new("BillboardGui")
 		bb.Name = "MhznxNameESP"
@@ -457,17 +421,9 @@ local function ensureNameBillboard(player, entry, head, role, color)
 		entry.Billboard = bb
 		entry.NameLabel = lbl
 	end
-
-	if entry.Billboard.Adornee ~= head then
-		entry.Billboard.Adornee = head
-	end
-	pcall(function()
-		local targetParent = gethui and gethui() or CoreGui
-		if entry.Billboard.Parent ~= targetParent then
-			entry.Billboard.Parent = targetParent
-		end
-	end)
-
+	if entry.Billboard.Adornee ~= head then entry.Billboard.Adornee = head end
+	local parent = getGuiParent()
+	if entry.Billboard.Parent ~= parent then entry.Billboard.Parent = parent end
 	entry.NameLabel.Text = string.format("%s [%s]", player.DisplayName, role)
 	entry.NameLabel.TextColor3 = color
 	entry.Billboard.Enabled = true
@@ -505,7 +461,6 @@ local function ensureRoleHighlight(player, entry, role, color)
 		if entry.Highlight then entry.Highlight.Enabled = false end
 		return
 	end
-
 	local shouldHighlight =
 		(role == "Murder" and MhznxScripts.Config.ESP.Murder)
 		or (role == "Sheriff" and MhznxScripts.Config.ESP.Sheriff)
@@ -515,7 +470,6 @@ local function ensureRoleHighlight(player, entry, role, color)
 		if entry.Highlight then entry.Highlight.Enabled = false end
 		return
 	end
-
 	if not entry.Highlight then
 		local hl = Instance.new("Highlight")
 		hl.Name = "MhznxRoleHighlight"
@@ -527,7 +481,6 @@ local function ensureRoleHighlight(player, entry, role, color)
 	elseif entry.Highlight.Parent ~= char then
 		entry.Highlight.Parent = char
 	end
-
 	entry.Highlight.FillColor = color
 	entry.Highlight.OutlineColor = color
 	entry.Highlight.Enabled = true
@@ -555,7 +508,7 @@ local function updateESP()
 		ensureNameBillboard(player, entry, head, role, color)
 		if not DrawingAvailable then continue end
 
-		local boxPos, boxSize, footCenter = getCharacterScreenBox(char, hrp, head)
+		local boxPos, boxSize, footCenter = getCharacterScreenBox(hrp, head)
 		if not boxPos then
 			hideESP(entry)
 			continue
@@ -606,22 +559,127 @@ local function updateESP()
 end
 
 ---------------------------------------------------------------------
--- 3. AIMBOT (APENAS COM ARMA)
+-- 3. AIMBOT + HITBOX MM2 (1 A 20 + CUBO VERMELHO VISÍVEL)
 ---------------------------------------------------------------------
+local HitboxBackup = {}
+local HitboxVisuals = {}
+
+local function clearHitboxVisual(hrp)
+	local box = HitboxVisuals[hrp]
+	if box then
+		pcall(function() box:Destroy() end)
+		HitboxVisuals[hrp] = nil
+	end
+end
+
+local function restoreHitboxForHRP(hrp)
+	clearHitboxVisual(hrp)
+	local data = HitboxBackup[hrp]
+	if data and hrp and hrp.Parent then
+		pcall(function()
+			hrp.Size = data.Size
+			hrp.Transparency = data.Transparency
+			hrp.CanCollide = data.CanCollide
+			hrp.Massless = data.Massless
+		end)
+	end
+	HitboxBackup[hrp] = nil
+end
+
+local function restoreHitboxes()
+	for hrp in pairs(HitboxBackup) do restoreHitboxForHRP(hrp) end
+	for hrp in pairs(HitboxVisuals) do clearHitboxVisual(hrp) end
+	table.clear(HitboxBackup)
+	table.clear(HitboxVisuals)
+end
+
+local function isMM2HitboxTarget(plr)
+	if not plr or plr == LocalPlayer then return false end
+	local role = getPlayerRole(plr)
+	if role ~= "Murder" and role ~= "Sheriff" and role ~= "Hero" then return false end
+	local char = getCharacter(plr)
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	return char and hum and hum.Health > 0
+end
+
+local function ensureHitboxBox(hrp, sizeVec)
+	local box = HitboxVisuals[hrp]
+	if not box or not box.Parent then
+		box = Instance.new("BoxHandleAdornment")
+		box.Name = "MhznxHitboxBox"
+		box.AlwaysOnTop = true
+		box.ZIndex = 10
+		box.Adornee = hrp
+		box.Color3 = HITBOX_RED
+		box.Transparency = 0.65
+		box.Parent = getGuiParent()
+		HitboxVisuals[hrp] = box
+	end
+	box.Size = sizeVec
+	box.Visible = true
+end
+
+local function updateHitbox()
+	if not MhznxScripts.Config.Aimbot.Hitbox then
+		if next(HitboxBackup) ~= nil or next(HitboxVisuals) ~= nil then
+			restoreHitboxes()
+		end
+		return
+	end
+	local level = math.clamp(math.floor(tonumber(MhznxScripts.Config.Aimbot.HitboxLevel) or 9), 1, #HITBOX_SIZES)
+	local sizeVal = HITBOX_SIZES[level]
+	local targetSize = Vector3.new(sizeVal, sizeVal, sizeVal)
+	local transVal = math.clamp(MhznxScripts.Config.Aimbot.HitboxTransparency or 0.75, 0, 1)
+
+	for hrp, data in pairs(HitboxBackup) do
+		if not hrp or not hrp.Parent or (data.Owner and not isMM2HitboxTarget(data.Owner)) then
+			restoreHitboxForHRP(hrp)
+		end
+	end
+
+	for _, plr in ipairs(Players:GetPlayers()) do
+		if isMM2HitboxTarget(plr) then
+			local hrp = getHRP(plr)
+			if hrp then
+				if not HitboxBackup[hrp] then
+					HitboxBackup[hrp] = {
+						Owner = plr,
+						Size = hrp.Size,
+						Transparency = hrp.Transparency,
+						CanCollide = hrp.CanCollide,
+						Massless = hrp.Massless,
+					}
+				end
+				pcall(function()
+					hrp.Size = targetSize
+					hrp.Transparency = transVal
+					hrp.CanCollide = false
+					hrp.Massless = true
+				end)
+				ensureHitboxBox(hrp, targetSize)
+			end
+		end
+	end
+end
+
+Players.PlayerRemoving:Connect(function(plr)
+	local hrp = getHRP(plr)
+	if hrp then
+		HitboxBackup[hrp] = nil
+		clearHitboxVisual(hrp)
+	end
+end)
+
 local function isValidLockTarget(plr)
 	if not plr or plr == LocalPlayer then return false end
 	local role = getPlayerRole(plr)
 	if role ~= "Murder" and role ~= "Sheriff" and role ~= "Hero" then return false end
-
 	local char = getCharacter(plr)
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
 	local part = char and (char:FindFirstChild("HumanoidRootPart") or char:FindFirstChild("Head"))
 	if not char or not hum or hum.Health <= 0 or not part then return false end
-
 	local myHRP = getHRP(LocalPlayer)
-	if myHRP and (part.Position - myHRP.Position).Magnitude > MhznxScripts.Config.Aimbot.MaxDistance then
-		return false
-	end
+	if myHRP and (part.Position - myHRP.Position).Magnitude > MhznxScripts.Config.Aimbot.MaxDistance then return false end
 	return part
 end
 
@@ -630,22 +688,15 @@ local function pickLockTarget()
 		return RoleTracker.LockedPlayer, isValidLockTarget(RoleTracker.LockedPlayer)
 	end
 	RoleTracker.LockedPlayer = nil
-
 	local center = Vector2.new(Camera.ViewportSize.X * 0.5, Camera.ViewportSize.Y * 0.5)
-	local bestPlr, bestPart = nil, nil
-	local bestDist = math.huge
-
+	local bestPlr, bestPart, bestDist = nil, nil, math.huge
 	for _, plr in ipairs(Players:GetPlayers()) do
 		local part = isValidLockTarget(plr)
 		if part then
 			local screenPos, onScreen = Camera:WorldToViewportPoint(part.Position)
 			if onScreen then
 				local d = (Vector2.new(screenPos.X, screenPos.Y) - center).Magnitude
-				if d < bestDist then
-					bestDist = d
-					bestPlr = plr
-					bestPart = part
-				end
+				if d < bestDist then bestDist = d; bestPlr = plr; bestPart = part end
 			end
 		end
 	end
@@ -654,22 +705,14 @@ local function pickLockTarget()
 end
 
 local function updateAimbot()
-	if not MhznxScripts.Config.Aimbot.Enabled then
-		RoleTracker.LockedPlayer = nil
-		return
-	end
-	if MhznxScripts.Config.Aimbot.OnlyWithGun and not localPlayerHasGun() then
-		RoleTracker.LockedPlayer = nil
-		return
-	end
+	if not MhznxScripts.Config.Aimbot.Enabled then RoleTracker.LockedPlayer = nil; return end
+	if MhznxScripts.Config.Aimbot.OnlyWithGun and not localPlayerHasGun() then RoleTracker.LockedPlayer = nil; return end
 	local _, targetPart = pickLockTarget()
-	if targetPart then
-		Camera.CFrame = CFrame.lookAt(Camera.CFrame.Position, targetPart.Position)
-	end
+	if targetPart then Camera.CFrame = CFrame.lookAt(Camera.CFrame.Position, targetPart.Position) end
 end
 
 ---------------------------------------------------------------------
--- 4. MOVIMENTAÇÃO (NOCLIP, FLY, VELOCIDADE, INFINITE JUMP)
+-- 4. MOVIMENTAÇÃO
 ---------------------------------------------------------------------
 local flyBodyVel, flyBodyGyro
 
@@ -677,7 +720,6 @@ local function setFlyState(enabled)
 	local char = getCharacter(LocalPlayer)
 	local hrp = char and char:FindFirstChild("HumanoidRootPart")
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
-
 	if enabled and hrp and hum then
 		hum.PlatformStand = true
 		if not flyBodyVel then
@@ -701,13 +743,11 @@ end
 RunService.Stepped:Connect(function()
 	local char = getCharacter(LocalPlayer)
 	if not char then return end
-
 	if MhznxScripts.Config.GUI.Noclip then
 		for _, part in ipairs(char:GetDescendants()) do
 			if part:IsA("BasePart") then part.CanCollide = false end
 		end
 	end
-
 	local hum = char:FindFirstChildOfClass("Humanoid")
 	if hum and hum.WalkSpeed ~= MhznxScripts.Config.GUI.WalkSpeed then
 		hum.WalkSpeed = MhznxScripts.Config.GUI.WalkSpeed
@@ -730,14 +770,11 @@ local function updateFly()
 	local hrp = char and char:FindFirstChild("HumanoidRootPart")
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
 	if not hrp or not hum then return end
-
 	if not flyBodyVel or not flyBodyGyro then setFlyState(true) end
-
 	local moveDir = hum.MoveDirection
 	local vertical = 0
 	if UserInputService:IsKeyDown(Enum.KeyCode.Space) then vertical += 1 end
 	if UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then vertical -= 1 end
-
 	local vel = Vector3.zero
 	if moveDir.Magnitude > 0 then
 		local right = Camera.CFrame.RightVector
@@ -746,13 +783,12 @@ local function updateFly()
 		if vel.Magnitude > 0 then vel = vel.Unit * MhznxScripts.Config.GUI.FlySpeed end
 	end
 	vel += Vector3.new(0, vertical * MhznxScripts.Config.GUI.FlySpeed, 0)
-
 	flyBodyVel.Velocity = vel
 	flyBodyGyro.CFrame = Camera.CFrame
 end
 
 ---------------------------------------------------------------------
--- 5. INTERFACE (PAINEL AZUL REDONDO + ABA GRÁFICOS)
+-- 5. INTERFACE
 ---------------------------------------------------------------------
 local function addBlueStroke(instance, thickness)
 	local stroke = Instance.new("UIStroke")
@@ -763,11 +799,7 @@ local function addBlueStroke(instance, thickness)
 end
 
 local function buildUI()
-	local parentGui = CoreGui
-	pcall(function()
-		if gethui then parentGui = gethui() end
-	end)
-
+	local parentGui = getGuiParent()
 	local old = parentGui:FindFirstChild("MhznxScripts_MM2")
 	if old then old:Destroy() end
 
@@ -852,7 +884,6 @@ local function buildUI()
 		page.Visible = false
 		page.ZIndex = 7
 		page.Parent = contentArea
-
 		local layout = Instance.new("UIListLayout")
 		layout.Padding = UDim.new(0, 8)
 		layout.Parent = page
@@ -892,7 +923,6 @@ local function buildUI()
 		btn.MouseButton1Click:Connect(function() selectTab(name) end)
 	end
 
-	-- Ordem fixa: Home no topo
 	addTabButton("Home", 8, homePage)
 	addTabButton("Visuais", 48, visualsPage)
 	addTabButton("Aimbot", 88, aimbotPage)
@@ -988,7 +1018,6 @@ local function buildUI()
 		btn.Text = subText and string.format("  %s\n  %s", labelText, subText) or ("  " .. labelText)
 		btn.Parent = row
 		Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 12)
-
 		btn.MouseButton1Click:Connect(onClick)
 	end
 
@@ -1001,6 +1030,57 @@ local function buildUI()
 	addToggle(visualsPage, "ESP Hero (Amarelo - arma)", nil, false, function(v) MhznxScripts.Config.ESP.Hero = v end)
 
 	addToggle(aimbotPage, "Aimbot", "obs: apenas se estiver com a arma", false, function(v) MhznxScripts.Config.Aimbot.Enabled = v end)
+	addToggle(aimbotPage, "Hitbox MM2", "cubo vermelho nos Murder, Sheriff e Hero", false, function(v)
+		MhznxScripts.Config.Aimbot.Hitbox = v
+		if not v then restoreHitboxes() end
+	end)
+
+	local hbRow = Instance.new("Frame")
+	hbRow.Size = UDim2.new(1, 0, 0, 44)
+	hbRow.BackgroundColor3 = Color3.fromRGB(18, 42, 82)
+	hbRow.BorderSizePixel = 0
+	hbRow.ZIndex = 8
+	hbRow.Parent = aimbotPage
+	Instance.new("UICorner", hbRow).CornerRadius = UDim.new(0, 14)
+	addBlueStroke(hbRow, 1.2)
+
+	local hbLabel = Instance.new("TextLabel")
+	hbLabel.Size = UDim2.new(1, -108, 1, 0)
+	hbLabel.Position = UDim2.fromOffset(14, 0)
+	hbLabel.BackgroundTransparency = 1
+	hbLabel.Text = "Hitbox (1-20)"
+	hbLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+	hbLabel.Font = Enum.Font.GothamBold
+	hbLabel.TextSize = 13
+	hbLabel.TextXAlignment = Enum.TextXAlignment.Left
+	hbLabel.ZIndex = 9
+	hbLabel.Parent = hbRow
+
+	local hbInput = Instance.new("TextBox")
+	hbInput.Size = UDim2.fromOffset(86, 30)
+	hbInput.Position = UDim2.new(1, -96, 0.5, -15)
+	hbInput.BackgroundColor3 = Color3.fromRGB(12, 26, 52)
+	hbInput.Text = tostring(MhznxScripts.Config.Aimbot.HitboxLevel)
+	hbInput.PlaceholderText = "1-20"
+	hbInput.TextColor3 = Color3.fromRGB(255, 255, 255)
+	hbInput.Font = Enum.Font.GothamBold
+	hbInput.TextSize = 13
+	hbInput.ClearTextOnFocus = false
+	hbInput.ZIndex = 9
+	hbInput.Parent = hbRow
+	Instance.new("UICorner", hbInput).CornerRadius = UDim.new(0, 10)
+	addBlueStroke(hbInput, 1.2)
+
+	hbInput.FocusLost:Connect(function()
+		local num = tonumber(hbInput.Text)
+		if num then
+			num = math.clamp(math.floor(num), 1, #HITBOX_SIZES)
+			MhznxScripts.Config.Aimbot.HitboxLevel = num
+			hbInput.Text = tostring(num)
+		else
+			hbInput.Text = tostring(MhznxScripts.Config.Aimbot.HitboxLevel)
+		end
+	end)
 
 	addActionButton(autoArmPage, "TP Arma e Voltar", "vai em cima da GunDrop e volta", function()
 		tpGunAndReturn(MhznxScripts.Config.AutoArm.ReturnDelay)
@@ -1009,7 +1089,6 @@ local function buildUI()
 		MhznxScripts.Config.AutoArm.Enabled = v
 	end)
 
-	-- Aba GRÁFICOS
 	addToggle(graficosPage, "Anti Lag", "deixa mais feio e reduz travamentos", false, function(v)
 		MhznxScripts.Config.Graficos.AntiLag = v
 		applyAntiLag(v)
@@ -1106,64 +1185,36 @@ local function buildUI()
 		main.Visible = not state
 		minimizedBtn.Visible = state
 	end
+	minimizeBtn.MouseButton1Click:Connect(function() setMinimized(true) end)
 
-	minimizeBtn.MouseButton1Click:Connect(function()
-		setMinimized(true)
-	end)
-
-	local dragging = false
-	local dragMoved = false
-	local dragInput = nil
-	local dragStart = Vector2.zero
-	local startPos = UDim2.new()
-
+	local dragging, dragMoved, dragInput = false, false, nil
+	local dragStart, startPos = Vector2.zero, UDim2.new()
 	minimizedBtn.InputBegan:Connect(function(input)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-			dragging = true
-			dragMoved = false
-			dragInput = input
+			dragging = true; dragMoved = false; dragInput = input
 			dragStart = Vector2.new(input.Position.X, input.Position.Y)
 			startPos = minimizedBtn.Position
-
 			input.Changed:Connect(function()
-				if input.UserInputState == Enum.UserInputState.End then
-					dragging = false
-					dragInput = nil
-				end
+				if input.UserInputState == Enum.UserInputState.End then dragging = false; dragInput = nil end
 			end)
 		end
 	end)
-
 	minimizedBtn.InputChanged:Connect(function(input)
 		if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
 			dragInput = input
 		end
 	end)
-
 	UserInputService.InputChanged:Connect(function(input)
 		if dragging and input == dragInput then
-			local current = Vector2.new(input.Position.X, input.Position.Y)
-			local delta = current - dragStart
-			if delta.Magnitude > 8 then
-				dragMoved = true
-			end
-			minimizedBtn.Position = UDim2.new(
-				startPos.X.Scale,
-				startPos.X.Offset + delta.X,
-				startPos.Y.Scale,
-				startPos.Y.Offset + delta.Y
-			)
+			local delta = Vector2.new(input.Position.X, input.Position.Y) - dragStart
+			if delta.Magnitude > 8 then dragMoved = true end
+			minimizedBtn.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
 		end
 	end)
-
 	minimizedBtn.InputEnded:Connect(function(input)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-			if not dragMoved then
-				setMinimized(false)
-			end
-			dragging = false
-			dragMoved = false
-			dragInput = nil
+			if not dragMoved then setMinimized(false) end
+			dragging = false; dragMoved = false; dragInput = nil
 		end
 	end)
 
@@ -1175,10 +1226,8 @@ local function updateAutoArm()
 	if RoleTracker.IsTeleportingGun then return end
 	if localPlayerHasGun() then return end
 	if not findGunDrop() then return end
-
 	local now = os.clock()
 	if now - RoleTracker.LastAutoArmTime < MhznxScripts.Config.AutoArm.Cooldown then return end
-
 	RoleTracker.LastAutoArmTime = now
 	tpGunAndReturn(MhznxScripts.Config.AutoArm.ReturnDelay)
 end
@@ -1188,6 +1237,7 @@ buildUI()
 RunService.RenderStepped:Connect(function()
 	pcall(updateESP)
 	pcall(updateAimbot)
+	pcall(updateHitbox)
 	pcall(updateAutoArm)
 	pcall(updateFly)
 end)
